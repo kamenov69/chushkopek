@@ -134,8 +134,27 @@ void loop_termo_controll(){
   update_param();
   Input0 = globals.get("t0");
   Input1 = globals.get("t1");
+
+  // Never run the controllers with a sensor error or an invalid PID input.
+  // Keep the command interpreter alive so an external reset can be received.
+  const bool valid_inputs = Input0 >= 3.0f && Input0 <= 333.0f &&
+                            Input1 >= 3.0f && Input1 <= 333.0f;
+  if (!valid_inputs) {
+    mode = 3;
+    globals.set("pwm0", PWM_MIN_VALUE);
+    globals.set("pwm1", PWM_MIN_VALUE);
+    return;
+  }
+
   PID0.Compute();
   PID1.Compute();
+
+  if (isnan(Output0) || isinf(Output0) || isnan(Output1) || isinf(Output1)) {
+    mode = 3;
+    globals.set("pwm0", PWM_MIN_VALUE);
+    globals.set("pwm1", PWM_MIN_VALUE);
+    return;
+  }
 
   const int mode = (int)globals.get("pidm");
   if(mode == 0) {

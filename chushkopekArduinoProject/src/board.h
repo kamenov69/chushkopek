@@ -44,6 +44,8 @@
 
 
 // --- Operation modes
+// 0 = reset/ready, 1 = measurement in progress,
+// 2 = both measurement buffers are full, 3 = sensor/controller error.
 #define MIN_MODE 0
 #define MAX_MODE 3
 

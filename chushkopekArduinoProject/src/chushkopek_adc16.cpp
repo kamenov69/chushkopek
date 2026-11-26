@@ -92,8 +92,14 @@ void _button_task(){
     // configured pause.  Returning inactive before this point cancels it.
     if (inactiveQualified && activeHoldPending &&
         (uint32_t)(millis() - activeSince) >= BUTTON_ACTIVE_HOLD_TIME_MS) {
-        // Keep the existing measurement-start actions: stop the ready state
-        // and clear both non-cyclic measurement buffers.
+        // Start a new measurement only when the controller is not in an
+        // error state.  An error has priority over the buffer state and must
+        // be cleared by an external command.
+        if (mode == 3) {
+            return;
+        }
+
+        // Stop the ready state and clear both non-cyclic measurement buffers.
         mode = 1;
         buffer0.clear();
         buffer1.clear();
@@ -139,9 +145,9 @@ void _adc_task()
     // Стартиране на следващата конверсия
     adc.triggerConversion();
 
-    if( buffer0.is_full() && buffer1.is_full() ){
+    if( buffer0.is_full() && buffer1.is_full() && mode != 3 ){
         globals.set("crdy",1.0);
-        mode = 0;
+        mode = 2;
     }
     
 }
@@ -153,8 +159,9 @@ void setup_adc16(){
     //Wire.setClock();
     Wire.begin();
     //Wire.setClock(10000);
-    Serial.println("Testing device connections...");
-    Serial.println(adc.testConnection() ? "ADS1115 connection successful" : "ADS1115 connection failed");  
+    if (!adc.testConnection()) {
+        mode = 3;
+    }
     adc.initialize(); // initialize ADS1115 16 bit A/D chip
     // We're going to do single shot sampling
     adc.setMode(ADS1115_MODE_SINGLESHOT);
@@ -180,13 +187,16 @@ void setup_adc16(){
     cmdAdd("sum3", [](int, char**){cmdGetStream()->println(buffer3.sum(),4);});
  //   cmdAdd("mean2", [](int, char**){cmdGetStream()->println(buffer2.mean(),4);});
  //   cmdAdd("mean3", [](int, char**){cmdGetStream()->println(buffer3.mean(),4);});
-    cmdAdd("adctst", [](int , char **){cmdGetStream()->println(adc.testConnection() ? "ADC OK" : "ADC NOTOK");});
+    cmdAdd("adctst", [](int , char **){cmdGetStream()->println(adc.testConnection() ? 1 : 0);});
     cmdAdd("adcclr", [](int, char **){
-        mode =1;
+        // Start a new measurement: clear both non-cyclic buffers and mark
+        // that they are being filled.  The reader sends "mode 0" after it
+        // has consumed both buffers.
+        mode = 1;
         buffer0.clear();
         buffer1.clear();
         globals.set("crdy",0.0);
-        cmdGetStream()->println("1");
+        cmdGetStream()->println(mode);
         cmdGetStream()->println();
     });
 

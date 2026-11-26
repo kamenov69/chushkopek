@@ -2,7 +2,6 @@
 #include "Ticker.h"
 #include "chushkopek_adc16.h"
 #include "globalVars.h"
-#include "Cmd.h"
 #include "board.h"
 
 const float R_REF = REFF_RESISDTOR_Ohms; 
@@ -25,10 +24,8 @@ const float V_CC_MV = 3300.0;        // Захранващо напрежени�
 constexpr float SENSOR_ERROR_TEMP = 3333.3;
 
 float Rpt_to_real_toC(float v_pt_mv, float r0 ){
-    Stream *s=cmdGetStream();
     // Предпазване от грешни стойности
     if (v_pt_mv <= 0 || v_pt_mv >= V_CC_MV) {
-      s->println("Error in Measurment of t!");
       return SENSOR_ERROR_TEMP;
     }
 
@@ -43,7 +40,6 @@ float Rpt_to_real_toC(float v_pt_mv, float r0 ){
     if (discriminant >= 0) {
         temperature = (-A + sqrt(discriminant)) / (2.0 * B);
     }else{
-        s->println("dicriminant =0");
         return SENSOR_ERROR_TEMP;
     }
     return temperature;
@@ -58,6 +54,12 @@ void _temperature_task(void){
     bool valid1 = temperature1 >= 3 && temperature1 <= 333;    
     if(valid1) globals.set("t1", temperature1); else globals.set("t1", SENSOR_ERROR_TEMP);   
     if(valid0) globals.set("t0", temperature0); else globals.set("t0", SENSOR_ERROR_TEMP);
+
+    // Error state is sticky until an external reset command is received.
+    // The next invalid sensor reading raises it again after that reset.
+    if (!valid0 || !valid1) {
+        mode = 3;
+    }
 }
 
 Ticker tmr_tmperature(_temperature_task, 1000,0, MILLIS);
